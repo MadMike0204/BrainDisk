@@ -493,26 +493,28 @@ class QQBridgeDaemon:
         title = f"QQ想法整理 {datetime.now(SHANGHAI_TZ).strftime('%m-%d %H:%M')}"
 
         routine_file = ROUTINES_DIR / "idea_triage.md"
+        style_name = str(self.cfg.get("style_skill_name") or "my-style").strip()
         style_skill = (
             Path.home()
             / ".gemini"
             / "config"
             / "plugins"
-            / "my-style"
+            / style_name
             / "skills"
-            / "my-style"
+            / style_name
             / "SKILL.md"
         )
         extra_refs: list[str] = []
         if routine_file.exists():
             extra_refs.append(f"分流规范 {routine_file}")
         if style_skill.exists():
-            extra_refs.append(f"个人文风 {style_skill}")
+            extra_refs.append(f"个人文风技能 (/{style_name}) {style_skill}")
         refs_clause = ("、" + "、".join(extra_refs)) if extra_refs else ""
+        slash_prefix = f"/{style_name} " if style_skill.exists() else ""
 
         app_name = get_todo_app_name(self.cfg)
         prompt = (
-            f"请处理来自 QQ 的想法整理请求（request_id: {req_id}，当前日期: {today_str}）：\n"
+            f"{slash_prefix}请处理来自 QQ 的想法整理请求（request_id: {req_id}，当前日期: {today_str}）：\n"
             f"1) 读取请求文件 {TRIAGE_REQUEST_PATH}{refs_clause} 以及当前计划快照 {SNAPSHOT_PATH}。\n"
             f"2) 按两段式预览规范与本人真实平实语感（清爽标题 + 2~3 条可打勾子计划 + 备注，归入 工作/个人成长/人际关系/其他 四分类，跨天任务给足宽裕截止日期，零 AI 黑话、零破折号舞台腔），"
             f"将预览结果写入 {PENDING_DRAFT_PATH}（UTF-8 JSON），严格包含以下字段：\n"
