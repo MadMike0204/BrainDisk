@@ -244,6 +244,51 @@ def _extract_event_text(event: dict[str, Any]) -> str:
     return re.sub(r"\[CQ:[^\]]+\]", "", raw).strip()
 
 
+def _build_agentapi_new_conversation_cmd(model_name: str, title: str, prompt: str) -> list[str]:
+    """Build argv for `agentapi new-conversation` safely across Windows Sidecars and CLI wrappers.
+
+    Why this matters on Windows:
+    1. SidecarManager sets `ANTIGRAVITY_AGENTAPI_EXE` to `.../language_server.exe` (which requires
+       `"agentapi"` as argv[1]), not `agentapi.bat`.
+    2. Invoking `agentapi.bat` via `cmd.exe` truncates `%*` at literal newlines (`\\n`), so we resolve
+       the underlying `language_server.exe` directly whenever possible (or collapse newlines for `.bat`).
+    """
+    default_agentapi = (
+        Path.home()
+        / ".gemini"
+        / "antigravity"
+        / "bin"
+        / ("agentapi.bat" if os.name == "nt" else "agentapi")
+    )
+    raw_exe = (os.environ.get("ANTIGRAVITY_AGENTAPI_EXE") or str(default_agentapi)).strip()
+    exe_path = Path(raw_exe)
+    lower_name = exe_path.name.lower()
+
+    if lower_name.startswith("language_server"):
+        return [raw_exe, "agentapi", "new-conversation", f"--model={model_name}", f"--title={title}", "--", prompt]
+
+    if lower_name.endswith((".bat", ".cmd")) and exe_path.exists():
+        try:
+            bat_text = exe_path.read_text(encoding="utf-8", errors="ignore")
+            m = re.search(r'"([^"]+?\.exe)"\s+agentapi\b', bat_text, flags=re.IGNORECASE)
+            if m and Path(m.group(1)).exists():
+                return [
+                    m.group(1),
+                    "agentapi",
+                    "new-conversation",
+                    f"--model={model_name}",
+                    f"--title={title}",
+                    "--",
+                    prompt,
+                ]
+        except Exception:
+            pass
+        single_line_prompt = " ".join(line.strip() for line in prompt.splitlines() if line.strip())
+        return [raw_exe, "new-conversation", f"--model={model_name}", f"--title={title}", "--", single_line_prompt]
+
+    return [raw_exe, "new-conversation", f"--model={model_name}", f"--title={title}", "--", prompt]
+
+
 class QQBridgeDaemon:
     """Resident OneBot 11 WebSocket listener with 45s debounce & 2-stage confirmation loop."""
 
@@ -443,14 +488,6 @@ class QQBridgeDaemon:
         }
         TRIAGE_REQUEST_PATH.write_text(json.dumps(req_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-        default_agentapi = (
-            Path.home()
-            / ".gemini"
-            / "antigravity"
-            / "bin"
-            / ("agentapi.bat" if os.name == "nt" else "agentapi")
-        )
-        agentapi_exe = os.environ.get("ANTIGRAVITY_AGENTAPI_EXE") or str(default_agentapi)
         model_name = str(self.cfg.get("agent_model") or "pro")
         title = f"QQ想法整理 {datetime.now(SHANGHAI_TZ).strftime('%m-%d %H:%M')}"
 
@@ -486,11 +523,12 @@ class QQBridgeDaemon:
             f"注意：本阶段严禁直接调用 braindisk push 写入网页，只写好 pending_draft.json 即可结束。"
         )
 
+        cmd_argv = _build_agentapi_new_conversation_cmd(model_name, title, prompt)
         self._log(f"Spawning Antigravity triage conversation for {req_id} (mode={mode}) ...")
         try:
             proc = await asyncio.to_thread(
                 subprocess.run,
-                [agentapi_exe, "new-conversation", f"--model={model_name}", f"--title={title}", "--", prompt],
+                cmd_argv,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
