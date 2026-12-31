@@ -1,0 +1,26 @@
+{
+  "todo_app_name": "Web 待办平台",
+  "todo_base_url": "https://todo.example.com",
+  "todo_pc_path": "/pc/",
+  "todo_routes": {
+    "login": "#/login",
+    "home": "#/home",
+    "view": "#/view",
+    "focus": "#/attention",
+    "api_index_path": "/api/v3/todolist/index.html",
+    "api_undated_path": "/api/v3/todolist/undated.html"
+  },
+  "bot_qq": "<YOUR_BOT_QQ>",
+  "allowed_user_qqs": [
+    "<YOUR_OWNER_QQ>"
+  ],
+  "pairing_code": "",
+  "onebot_http_url": "http://127.0.0.1:3000",
+  "onebot_ws_url": "ws://127.0.0.1:3001",
+  "onebot_token": "<YOUR_ONEBOT_BEARER_TOKEN>",
+  "debounce_seconds": 45,
+  "revision_debounce_seconds": 8,
+  "reply_delay_min_sec": 1.2,
+  "reply_delay_max_sec": 2.4,
+  "agent_model": "pro"
+}
