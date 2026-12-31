@@ -488,6 +488,7 @@ class QQBridgeDaemon:
         }
         TRIAGE_REQUEST_PATH.write_text(json.dumps(req_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
+        self.reload_config()
         model_name = str(self.cfg.get("agent_model") or "pro")
         title = f"QQ想法整理 {datetime.now(SHANGHAI_TZ).strftime('%m-%d %H:%M')}"
 
